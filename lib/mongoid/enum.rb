@@ -60,14 +60,32 @@ module Mongoid
         end
       end
 
+      # MONGOID-8-PREP: switched from `update_attributes!` to `update!` to
+      # avoid ActiveModel deprecation warnings on Rails 6.1+ / Mongoid 8.
+      #
+      # CORRECTION (2026-06-01): an earlier version of this comment claimed
+      # `update_attributes!` was REMOVED in Mongoid 8.0 — that was wrong.
+      # Per Mongoid 8.0 release notes + Mongoid::Persistable::Updatable API
+      # docs, `update_attributes` / `update_attributes!` REMAIN as aliases
+      # for `update` / `update!` in Mongoid 8.0.x. They are not removed.
+      # They may emit ActiveModel deprecation warnings (Rails 6.1+).
+      #
+      # The migration from `update_attributes!` to `update!` in this gem
+      # is therefore a deprecation-cleanup, not a hard-breakage fix. The
+      # gem works either way on Mongoid 8.0. Keeping `update!` here for
+      # forward-compat with Mongoid 9.x (where the aliases may be
+      # removed) and to silence the warning.
+      #
+      # This change was paired with the fifgc Rails 7.0 → 7.1 migration
+      # which forced Mongoid 7.4 → 8.0+ (mongoid 7 caps activemodel < 7.1).
       def define_array_accessor(field_name, value)
         class_eval "def #{value}?() self.#{field_name}.include?(:#{value}) end"
-        class_eval "def #{value}!() update_attributes! :#{field_name} => (self.#{field_name} || []) + [:#{value}] end"
+        class_eval "def #{value}!() update! :#{field_name} => (self.#{field_name} || []) + [:#{value}] end"
       end
 
       def define_string_accessor(field_name, value)
         class_eval "def #{value}?() self.#{field_name} == :#{value} end"
-        class_eval "def #{value}!() update_attributes! :#{field_name} => :#{value} end"
+        class_eval "def #{value}!() update! :#{field_name} => :#{value} end"
       end
     end
   end
